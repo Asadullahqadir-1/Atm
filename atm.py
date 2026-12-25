@@ -1,0 +1,65 @@
+"""A small ATM for the terminal. Run: python atm.py"""
+from datetime import date
+from getpass import getpass
+
+from account import AtmError
+from bank import Bank
+
+
+def ask_amount(question: str) -> int:
+    try:
+        return int(input(question).replace(",", ""))
+    except ValueError:
+        raise AtmError("Enter the amount in numbers, such as 1500.") from None
+
+
+def use_card(bank: Bank, number: str, account) -> None:
+    print(f"\nWelcome, {account.name}.")
+    while True:
+        print("\n1. Balance\n2. Deposit\n3. Withdraw\n4. Take card back")
+        choice = input("Choose: ").strip()
+        try:
+            if choice == "1":
+                pass
+            elif choice == "2":
+                account.deposit(ask_amount("Amount to deposit: Rs "))
+                bank.save(number, account)
+            elif choice == "3":
+                account.withdraw(ask_amount("Amount to withdraw: Rs "), date.today().isoformat())
+                bank.save(number, account)
+                print("Please take your cash.")
+            elif choice == "4":
+                return
+            else:
+                raise AtmError("Choose a number from 1 to 4.")
+            print(f"Balance: Rs {account.balance:,}")
+        except AtmError as e:
+            print(e)
+
+
+def main() -> None:
+    bank = Bank()
+    while True:
+        print("\n1. Insert card\n2. Open an account\n3. Exit")
+        choice = input("Choose: ").strip()
+        try:
+            if choice == "1":
+                number = input("Card number: ").strip()
+                use_card(bank, number, bank.log_in(number, getpass("PIN (hidden while you type): ")))
+            elif choice == "2":
+                name = input("Your name: ")
+                number = bank.open_account(name, getpass("Choose a 4-digit PIN (hidden while you type): "))
+                print(f"Your card number is {number}. Write it down.")
+            elif choice == "3":
+                return
+            else:
+                raise AtmError("Choose a number from 1 to 3.")
+        except AtmError as e:
+            print(e)
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (KeyboardInterrupt, EOFError):
+        print("\nGoodbye.")

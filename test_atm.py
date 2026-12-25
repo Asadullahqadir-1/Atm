@@ -1,5 +1,6 @@
 import pytest
 
+import atm
 from account import Account, AtmError
 from bank import Bank
 
@@ -77,3 +78,16 @@ def test_right_pin_resets_the_count(bank):
 def test_pin_must_be_four_digits(bank, pin):
     with pytest.raises(AtmError, match="4 digits"):
         bank.open_account("Asma", pin)
+
+
+def test_a_whole_visit(tmp_path, monkeypatch, capsys):
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(atm, "getpass", lambda _: "4821")
+    monkeypatch.setattr("bank.secrets.randbelow", lambda _: 42)
+    answers = iter(["2", "Asma", "1", "00000042", "2", "5,000", "3", "1500", "3", "abc", "3", "9000", "9", "4", "3"])
+    monkeypatch.setattr("builtins.input", lambda _: next(answers))
+    atm.main()
+    shown = capsys.readouterr().out
+    assert "Your card number is 00000042" in shown and "Balance: Rs 3,500" in shown
+    assert "in numbers" in shown and "too low" in shown and "1 to 4" in shown
+    assert Bank().log_in("00000042", "4821").balance == 3500
