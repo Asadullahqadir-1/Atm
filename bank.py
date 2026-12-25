@@ -1,0 +1,62 @@
+"""Keeps the accounts in a file. PINs are stored as salted hashes, never as plain numbers."""
+import hashlib
+import hmac
+import json
+import os
+import secrets
+from dataclasses import asdict
+from pathlib import Path
+
+from account import Account, AtmError
+
+MAX_TRIES = 3
+
+
+def hash_pin(pin: str, salt: str) -> str:
+    return hashlib.pbkdf2_hmac("sha256", pin.encode(), bytes.fromhex(salt), 200_000).hex()
+
+
+class Bank:
+    def __init__(self, path="accounts.json"):
+        self.path = Path(path)
+        self.cards = json.loads(self.path.read_text(encoding="utf-8")) if self.path.exists() else {}
+
+    def open_account(self, name: str, pin: str) -> str:
+        """Create an account and return its card number."""
+        if not name.strip():
+            raise AtmError("Enter a name.")
+        if not (len(pin) == 4 and pin.isascii() and pin.isdigit()):
+            raise AtmError("The PIN must be 4 digits.")
+        number = f"{secrets.randbelow(10**8):08}"
+        while number in self.cards:
+            number = f"{secrets.randbelow(10**8):08}"
+        salt = secrets.token_hex(16)
+        self.cards[number] = {"salt": salt, "pin": hash_pin(pin, salt), "wrong_tries": 0,
+                              "account": asdict(Account(name.strip()))}
+        self._write()
+        return number
+
+    def log_in(self, number: str, pin: str) -> Account:
+        card = self.cards.get(number)
+        if card is None:
+            raise AtmError("Wrong card number or PIN.")
+        if card["wrong_tries"] >= MAX_TRIES:
+            raise AtmError("This card is blocked after too many wrong PINs.")
+        # Written before the check, so closing the program does not give extra tries
+        card["wrong_tries"] += 1
+        self._write()
+        if not hmac.compare_digest(card["pin"], hash_pin(pin, card["salt"])):
+            raise AtmError("Wrong card number or PIN.")
+        card["wrong_tries"] = 0
+        self._write()
+        return Account(**card["account"])
+
+    def save(self, number: str, account: Account) -> None:
+        self.cards[number]["account"] = asdict(account)
+        self._write()
+
+    def _write(self) -> None:
+        # Write a new file first, so a crash halfway cannot destroy the old one
+        new = self.path.with_suffix(".tmp")
+        new.write_text(json.dumps(self.cards, indent=2, ensure_ascii=False), encoding="utf-8")
+        os.replace(new, self.path)

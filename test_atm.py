@@ -1,6 +1,7 @@
 import pytest
 
 from account import Account, AtmError
+from bank import Bank
 
 
 def test_deposit_and_withdraw():
@@ -34,3 +35,45 @@ def test_daily_limit_starts_again_the_next_day():
         account.withdraw(1000, "2027-01-01")
     account.withdraw(1000, "2027-01-02")
     assert account.balance == 149_500
+
+
+@pytest.fixture
+def bank(tmp_path):
+    return Bank(tmp_path / "accounts.json")
+
+
+def test_money_is_still_there_after_a_restart(bank):
+    number = bank.open_account("Asma", "4821")
+    account = bank.log_in(number, "4821")
+    account.deposit(3000)
+    bank.save(number, account)
+    assert Bank(bank.path).log_in(number, "4821").balance == 3000
+
+
+def test_pin_is_not_stored(bank):
+    number = bank.open_account("Asma", "4821")
+    card = bank.cards[number]
+    assert "4821" not in (card["pin"], card["salt"]) and len(card["pin"]) == 64
+
+
+def test_card_is_blocked_after_three_wrong_pins_even_after_a_restart(bank):
+    number = bank.open_account("Asma", "4821")
+    for _ in range(3):
+        with pytest.raises(AtmError, match="Wrong"):
+            Bank(bank.path).log_in(number, "0000")
+    with pytest.raises(AtmError, match="blocked"):
+        Bank(bank.path).log_in(number, "4821")
+
+
+def test_right_pin_resets_the_count(bank):
+    number = bank.open_account("Asma", "4821")
+    for _ in range(4):
+        with pytest.raises(AtmError, match="Wrong"):
+            bank.log_in(number, "0000")
+        bank.log_in(number, "4821")
+
+
+@pytest.mark.parametrize("pin", ["", "123", "12345", "12a4", "١٢٣٤"])
+def test_pin_must_be_four_digits(bank, pin):
+    with pytest.raises(AtmError, match="4 digits"):
+        bank.open_account("Asma", pin)
