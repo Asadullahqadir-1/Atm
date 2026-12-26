@@ -16,7 +16,7 @@ def ask_amount(question: str) -> int:
 def use_card(bank: Bank, number: str, account) -> None:
     print(f"\nWelcome, {account.name}.")
     while True:
-        print("\n1. Balance\n2. Deposit\n3. Withdraw\n4. Take card back")
+        print("\n1. Balance\n2. Deposit\n3. Withdraw\n4. Change PIN\n5. Take card back")
         choice = input("Choose: ").strip()
         try:
             if choice == "1":
@@ -29,9 +29,17 @@ def use_card(bank: Bank, number: str, account) -> None:
                 bank.save(number, account)
                 print("Please take your cash.")
             elif choice == "4":
+                old = getpass("Old PIN: ")
+                new = getpass("New PIN: ")
+                if getpass("New PIN again: ") != new:
+                    raise AtmError("The two new PINs are not the same.")
+                bank.change_pin(number, old, new)
+                print("Your PIN was changed.")
+                continue
+            elif choice == "5":
                 return
             else:
-                raise AtmError("Choose a number from 1 to 4.")
+                raise AtmError("Choose a number from 1 to 5.")
             print(f"Balance: Rs {account.balance:,}")
         except AtmError as e:
             print(e)

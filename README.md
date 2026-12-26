@@ -14,7 +14,8 @@ Welcome, Asma.
 1. Balance
 2. Deposit
 3. Withdraw
-4. Take card back
+4. Change PIN
+5. Take card back
 Choose: 3
 Amount to withdraw: Rs 1500
 Please take your cash.
