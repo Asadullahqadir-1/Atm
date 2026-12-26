@@ -84,12 +84,12 @@ def test_a_whole_visit(tmp_path, monkeypatch, capsys):
     monkeypatch.chdir(tmp_path)
     monkeypatch.setattr(atm, "getpass", lambda _: "4821")
     monkeypatch.setattr("bank.secrets.randbelow", lambda _: 42)
-    answers = iter(["2", "Asma", "1", "00000042", "2", "5,000", "3", "1500", "3", "abc", "3", "9000", "9", "5", "6", "3"])
+    answers = iter(["2", "Asma", "1", "00000042", "2", "5,000", "3", "1500", "3", "abc", "3", "9000", "9", "5", "7", "3"])
     monkeypatch.setattr("builtins.input", lambda _: next(answers))
     atm.main()
     shown = capsys.readouterr().out
     assert "Your card number is 00000042" in shown and "Balance: Rs 3,500" in shown
-    assert "in numbers" in shown and "too low" in shown and "-1,500  balance 3,500" in shown and "1 to 6" in shown
+    assert "in numbers" in shown and "too low" in shown and "-1,500  balance 3,500" in shown and "1 to 7" in shown
     assert Bank().log_in("00000042", "4821").balance == 3500
 
 
@@ -125,3 +125,38 @@ def test_accounts_saved_before_statements_still_open(bank):
     number = bank.open_account("Asma", "4821")
     del bank.cards[number]["account"]["history"]
     assert bank.log_in(number, "4821").history == []
+
+
+def test_money_moves_from_one_account_to_the_other(bank):
+    asma, bilal = bank.open_account("Asma", "4821"), bank.open_account("Bilal", "1357")
+    account = bank.log_in(asma, "4821")
+    account.deposit(1000, "day 1")
+    bank.transfer(asma, account, bilal, 750, "day 2")  # 750 is fine, because no notes are needed
+    saved = Bank(bank.path)
+    assert (saved.log_in(asma, "4821").balance, saved.log_in(bilal, "1357").balance) == (250, 750)
+    assert saved.log_in(bilal, "1357").history == [["day 2", 750, 750]]
+
+
+@pytest.mark.parametrize("amount", [0, -100, 1001])
+def test_a_refused_transfer_changes_nothing(bank, amount):
+    asma, bilal = bank.open_account("Asma", "4821"), bank.open_account("Bilal", "1357")
+    account = bank.log_in(asma, "4821")
+    account.deposit(1000, "day 1")
+    with pytest.raises(AtmError):
+        bank.transfer(asma, account, bilal, amount, "day 2")
+    for to in (asma, "no such card"):
+        with pytest.raises(AtmError):
+            bank.transfer(asma, account, to, 100, "day 2")
+    assert account.balance == 1000 and bank.log_in(bilal, "1357").balance == 0
+
+
+def test_sending_from_the_menu_asks_first(bank, monkeypatch, capsys):
+    asma, bilal = bank.open_account("Asma", "4821"), bank.open_account("Bilal", "1357")
+    account = bank.log_in(asma, "4821")
+    account.deposit(1000, "day 1")
+    answers = iter(["6", bilal, "300", "no", "6", bilal, "300", "yes", "7"])
+    monkeypatch.setattr("builtins.input", lambda _: next(answers))
+    atm.use_card(bank, asma, account)
+    shown = capsys.readouterr().out
+    assert "Nothing was sent." in shown and "Balance: Rs 700" in shown
+    assert bank.log_in(bilal, "1357").balance == 300

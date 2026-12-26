@@ -33,6 +33,19 @@ class Account:
         self.withdrawn = {day: self.withdrawn.get(day, 0) + amount}
         self._record(day, -amount)
 
+    def send(self, amount: int, day: str) -> None:
+        """Money that moves between accounts needs no notes, so any whole amount is fine."""
+        if amount <= 0:
+            raise AtmError("The amount must be more than zero.")
+        if amount > self.balance:
+            raise AtmError("Your balance is too low.")
+        self.balance -= amount
+        self._record(day, -amount)
+
+    def receive(self, amount: int, day: str) -> None:
+        self.balance += amount
+        self._record(day, amount)
+
     def _record(self, day: str, amount: int) -> None:
         self.history = [*self.history, [day, amount, self.balance]][-HISTORY:]
 

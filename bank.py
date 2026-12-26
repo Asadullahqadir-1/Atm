@@ -65,6 +65,23 @@ class Bank:
         self.cards[number].update(salt=salt, pin=hash_pin(new, salt))
         self._write()
 
+    def owner(self, number: str) -> str:
+        """The name to check before sending money."""
+        if number not in self.cards:
+            raise AtmError("There is no account with that card number.")
+        return self.cards[number]["account"]["name"]
+
+    def transfer(self, number: str, account: Account, to: str, amount: int, day: str) -> None:
+        self.owner(to)
+        if to == number:
+            raise AtmError("You cannot send money to your own account.")
+        receiver = Account(**self.cards[to]["account"])
+        account.send(amount, day)
+        receiver.receive(amount, day)
+        # Both accounts are saved in one step, so money can never leave one without reaching the other
+        self.cards[to]["account"] = asdict(receiver)
+        self.save(number, account)
+
     def save(self, number: str, account: Account) -> None:
         self.cards[number]["account"] = asdict(account)
         self._write()
