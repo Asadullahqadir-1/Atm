@@ -16,13 +16,13 @@ def ask_amount(question: str) -> int:
 def use_card(bank: Bank, number: str, account) -> None:
     print(f"\nWelcome, {account.name}.")
     while True:
-        print("\n1. Balance\n2. Deposit\n3. Withdraw\n4. Change PIN\n5. Take card back")
+        print("\n1. Balance\n2. Deposit\n3. Withdraw\n4. Change PIN\n5. Statement\n6. Take card back")
         choice = input("Choose: ").strip()
         try:
             if choice == "1":
                 pass
             elif choice == "2":
-                account.deposit(ask_amount("Amount to deposit: Rs "))
+                account.deposit(ask_amount("Amount to deposit: Rs "), date.today().isoformat())
                 bank.save(number, account)
             elif choice == "3":
                 account.withdraw(ask_amount("Amount to withdraw: Rs "), date.today().isoformat())
@@ -37,9 +37,15 @@ def use_card(bank: Bank, number: str, account) -> None:
                 print("Your PIN was changed.")
                 continue
             elif choice == "5":
+                for day, amount, balance in account.history:
+                    print(f"{day:10}  {amount:+10,}  balance {balance:,}")
+                if not account.history:
+                    print("Nothing yet.")
+                continue
+            elif choice == "6":
                 return
             else:
-                raise AtmError("Choose a number from 1 to 5.")
+                raise AtmError("Choose a number from 1 to 6.")
             print(f"Balance: Rs {account.balance:,}")
         except AtmError as e:
             print(e)
