@@ -16,7 +16,7 @@ def ask_amount(question: str) -> int:
 def use_card(bank: Bank, number: str, account) -> None:
     print(f"\nWelcome, {account.name}.")
     while True:
-        print("\n1. Balance\n2. Deposit\n3. Withdraw\n4. Change PIN\n5. Statement\n6. Take card back")
+        print("\n1. Balance\n2. Deposit\n3. Withdraw\n4. Change PIN\n5. Statement\n6. Send money\n7. Take card back")
         choice = input("Choose: ").strip()
         try:
             if choice == "1":
@@ -43,9 +43,18 @@ def use_card(bank: Bank, number: str, account) -> None:
                     print("Nothing yet.")
                 continue
             elif choice == "6":
+                to = input("Card number to send to: ").strip()
+                name = bank.owner(to)
+                amount = ask_amount("Amount to send: Rs ")
+                if input(f"Send Rs {amount:,} to {name}? Type yes: ").strip().lower() != "yes":
+                    print("Nothing was sent.")
+                    continue
+                bank.transfer(number, account, to, amount, date.today().isoformat())
+                print("Sent.")
+            elif choice == "7":
                 return
             else:
-                raise AtmError("Choose a number from 1 to 6.")
+                raise AtmError("Choose a number from 1 to 7.")
             print(f"Balance: Rs {account.balance:,}")
         except AtmError as e:
             print(e)

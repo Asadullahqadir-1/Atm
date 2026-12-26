@@ -16,7 +16,8 @@ Welcome, Asma.
 3. Withdraw
 4. Change PIN
 5. Statement
-6. Take card back
+6. Send money
+7. Take card back
 Choose: 3
 Amount to withdraw: Rs 1500
 Please take your cash.
@@ -27,6 +28,7 @@ Balance: Rs 3,500
 
 - Amounts must be a multiple of Rs 500.
 - You can withdraw up to Rs 50,000 a day, and never more than your balance.
+- You can send any whole amount to another account. You see the owner's name and confirm first.
 - Three wrong PINs in a row block the card, even if you restart the program.
 
 ## Files
