@@ -84,12 +84,12 @@ def test_a_whole_visit(tmp_path, monkeypatch, capsys):
     monkeypatch.chdir(tmp_path)
     monkeypatch.setattr(atm, "getpass", lambda _: "4821")
     monkeypatch.setattr("bank.secrets.randbelow", lambda _: 42)
-    answers = iter(["2", "Asma", "1", "00000042", "2", "5,000", "3", "1500", "3", "abc", "3", "9000", "9", "5", "3"])
+    answers = iter(["2", "Asma", "1", "00000042", "2", "5,000", "3", "1500", "3", "abc", "3", "9000", "9", "5", "6", "3"])
     monkeypatch.setattr("builtins.input", lambda _: next(answers))
     atm.main()
     shown = capsys.readouterr().out
     assert "Your card number is 00000042" in shown and "Balance: Rs 3,500" in shown
-    assert "in numbers" in shown and "too low" in shown and "1 to 5" in shown
+    assert "in numbers" in shown and "too low" in shown and "-1,500  balance 3,500" in shown and "1 to 6" in shown
     assert Bank().log_in("00000042", "4821").balance == 3500
 
 
@@ -110,3 +110,18 @@ def test_guessing_the_old_pin_blocks_the_card(bank):
             bank.change_pin(number, "0000", "1357")
     with pytest.raises(AtmError, match="blocked"):
         bank.change_pin(number, "4821", "1357")
+
+
+def test_statement_keeps_the_last_ten_changes(bank):
+    account = Account("Asma")
+    for n in range(1, 13):
+        account.deposit(500 * n, f"day {n}")
+    with pytest.raises(AtmError):
+        account.withdraw(1_000_000, "day 13")
+    assert len(account.history) == 10 and account.history[-1] == ["day 12", 6000, account.balance]
+
+
+def test_accounts_saved_before_statements_still_open(bank):
+    number = bank.open_account("Asma", "4821")
+    del bank.cards[number]["account"]["history"]
+    assert bank.log_in(number, "4821").history == []
