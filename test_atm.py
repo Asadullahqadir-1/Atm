@@ -84,10 +84,29 @@ def test_a_whole_visit(tmp_path, monkeypatch, capsys):
     monkeypatch.chdir(tmp_path)
     monkeypatch.setattr(atm, "getpass", lambda _: "4821")
     monkeypatch.setattr("bank.secrets.randbelow", lambda _: 42)
-    answers = iter(["2", "Asma", "1", "00000042", "2", "5,000", "3", "1500", "3", "abc", "3", "9000", "9", "4", "3"])
+    answers = iter(["2", "Asma", "1", "00000042", "2", "5,000", "3", "1500", "3", "abc", "3", "9000", "9", "5", "3"])
     monkeypatch.setattr("builtins.input", lambda _: next(answers))
     atm.main()
     shown = capsys.readouterr().out
     assert "Your card number is 00000042" in shown and "Balance: Rs 3,500" in shown
-    assert "in numbers" in shown and "too low" in shown and "1 to 4" in shown
+    assert "in numbers" in shown and "too low" in shown and "1 to 5" in shown
     assert Bank().log_in("00000042", "4821").balance == 3500
+
+
+def test_change_pin(bank):
+    number = bank.open_account("Asma", "4821")
+    bank.change_pin(number, "4821", "1357")
+    assert Bank(bank.path).log_in(number, "1357").name == "Asma"
+    for old, new, message in (("4821", "2468", "Wrong"), ("1357", "1357", "different"), ("1357", "12", "4 digits")):
+        with pytest.raises(AtmError, match=message):
+            bank.change_pin(number, old, new)
+    assert bank.log_in(number, "1357")
+
+
+def test_guessing_the_old_pin_blocks_the_card(bank):
+    number = bank.open_account("Asma", "4821")
+    for _ in range(3):
+        with pytest.raises(AtmError, match="Wrong"):
+            bank.change_pin(number, "0000", "1357")
+    with pytest.raises(AtmError, match="blocked"):
+        bank.change_pin(number, "4821", "1357")

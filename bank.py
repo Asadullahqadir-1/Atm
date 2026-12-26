@@ -16,6 +16,11 @@ def hash_pin(pin: str, salt: str) -> str:
     return hashlib.pbkdf2_hmac("sha256", pin.encode(), bytes.fromhex(salt), 200_000).hex()
 
 
+def check_pin(pin: str) -> None:
+    if not (len(pin) == 4 and pin.isascii() and pin.isdigit()):
+        raise AtmError("The PIN must be 4 digits.")
+
+
 class Bank:
     def __init__(self, path="accounts.json"):
         self.path = Path(path)
@@ -25,8 +30,7 @@ class Bank:
         """Create an account and return its card number."""
         if not name.strip():
             raise AtmError("Enter a name.")
-        if not (len(pin) == 4 and pin.isascii() and pin.isdigit()):
-            raise AtmError("The PIN must be 4 digits.")
+        check_pin(pin)
         number = f"{secrets.randbelow(10**8):08}"
         while number in self.cards:
             number = f"{secrets.randbelow(10**8):08}"
@@ -50,6 +54,16 @@ class Bank:
         card["wrong_tries"] = 0
         self._write()
         return Account(**card["account"])
+
+    def change_pin(self, number: str, old: str, new: str) -> None:
+        """The old PIN is asked for again, in case the customer walked away from the machine."""
+        check_pin(new)
+        if old == new:
+            raise AtmError("Choose a PIN that is different from the old one.")
+        self.log_in(number, old)
+        salt = secrets.token_hex(16)
+        self.cards[number].update(salt=salt, pin=hash_pin(new, salt))
+        self._write()
 
     def save(self, number: str, account: Account) -> None:
         self.cards[number]["account"] = asdict(account)
